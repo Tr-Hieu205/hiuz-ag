@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import Settings, get_settings
 from app.database import Database, get_cleanup_enabled
 from app.routers import ai, chat, files, health, identity, workspaces
+from app.services.cloud_sync import CloudSnapshotSync, periodic_cloud_sync_loop
 from app.services.storage_service import run_cleanup_grouped
 from app.services.workspace_service import WorkspaceError, get_workspace_public
 from app.services.ws_manager import ConnectionManager
@@ -92,6 +93,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         resolved_settings.data_dir.mkdir(parents=True, exist_ok=True)
         resolved_settings.storage_dir.mkdir(parents=True, exist_ok=True)
+
+        cloud_sync: CloudSnapshotSync = app.state.cloud_sync
+        if cloud_sync.enabled and not resolved_settings.db_path.is_file():
+            await asyncio.to_thread(cloud_sync.restore_on_startup)
+
         app.state.db.init_schema(
             auto_cleanup_enabled=resolved_settings.auto_cleanup_enabled
         )
@@ -103,6 +109,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             pass
 
         cleanup_task = asyncio.create_task(_periodic_cleanup_loop(app))
+        cloud_sync_task = (
+            asyncio.create_task(periodic_cloud_sync_loop(cloud_sync))
+            if cloud_sync.enabled
+            else None
+        )
         try:
             yield
         finally:
@@ -111,11 +122,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await cleanup_task
             except asyncio.CancelledError:
                 pass
+            if cloud_sync_task is not None:
+                cloud_sync_task.cancel()
+                try:
+                    await cloud_sync_task
+                except asyncio.CancelledError:
+                    pass
+                await asyncio.to_thread(cloud_sync.sync_now, False)
 
     app = FastAPI(title="CodeShare", lifespan=lifespan)
     app.state.settings = resolved_settings
     app.state.db = Database(resolved_settings.db_path)
     app.state.ws_manager = ConnectionManager()
+    app.state.cloud_sync = CloudSnapshotSync(resolved_settings)
 
     app.include_router(identity.router)
     app.include_router(workspaces.router)

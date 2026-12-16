@@ -1,0 +1,24 @@
+name: Keep-Alive Render 24/7
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping CodeShare health endpoint
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -sS -o /tmp/health.json -w "%{http_code}" --max-time 60 "https://hiuz-ag.onrender.com/api/health" || echo "000")
+            echo "Attempt $i: HTTP $code"
+            cat /tmp/health.json || true
+            echo ""
+            if [ "$code" = "200" ]; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1

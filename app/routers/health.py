@@ -83,6 +83,13 @@ async def get_health(request: Request) -> JSONResponse:
     except Exception as exc:
         ws_info = {"status": f"error: {exc}", "active_rooms": 0, "active_connections": 0}
 
+    cloud_sync = getattr(request.app.state, "cloud_sync", None)
+    cloud_sync_info = (
+        cloud_sync.status_snapshot()
+        if cloud_sync is not None
+        else {"enabled": False, "provider": "local_only"}
+    )
+
     overall_ok = bool(db_ok and storage_writable and ws_ok)
     payload: dict[str, Any] = {
         "ok": overall_ok,
@@ -92,6 +99,7 @@ async def get_health(request: Request) -> JSONResponse:
         "storage_dir": str(settings.storage_dir),
         "free_disk_mb": free_disk_mb,
         "ws_manager": ws_info,
+        "cloud_sync": cloud_sync_info,
         "timestamp": utc_now_str(),
     }
     if storage_error is not None:

@@ -47,6 +47,10 @@ class Settings:
     ai_max_file_bytes: int = 60 * 1024
     ai_max_files: int = 40
     ai_request_timeout_ms: int = 25000
+    supabase_url: str = ""
+    supabase_service_role_key: str = ""
+    supabase_bucket: str = "codeshare-backup"
+    cloud_sync_interval_seconds: int = 60
 
 
 def _parse_bool_env(name: str, default: bool) -> bool:
@@ -87,4 +91,8 @@ def get_settings(base_dir: Path | None = None) -> Settings:
         cleanup_interval_seconds=_parse_int_env("CODESHARE_CLEANUP_INTERVAL_SECONDS", 300, minimum=1),
         gemini_api_key=(os.getenv("GEMINI_API_KEY") or "").strip(),
         gemini_model=gemini_model,
+        supabase_url=(os.getenv("SUPABASE_URL") or "").strip(),
+        supabase_service_role_key=(os.getenv("SUPABASE_SERVICE_ROLE_KEY") or "").strip(),
+        supabase_bucket=(os.getenv("SUPABASE_BUCKET") or "codeshare-backup").strip() or "codeshare-backup",
+        cloud_sync_interval_seconds=_parse_int_env("CODESHARE_CLOUD_SYNC_INTERVAL_SECONDS", 60, minimum=15),
     )
