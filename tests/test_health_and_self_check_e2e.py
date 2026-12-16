@@ -213,9 +213,18 @@ def test_e2e_full_self_check_playwright(live_server: str) -> None:
             p1.locator("#workspace-current-label").filter(has_text="Phòng Công Khai").wait_for(timeout=10000)
             p1.locator("#ws-status.ws-connected").wait_for(timeout=10000)
 
+            # Rename member display name from chat header button & verify in message
+            p1.locator("#btn-rename-member").click()
+            p1.locator("#modal-rename-member").wait_for(state="visible", timeout=5000)
+            p1.locator("#rename-member-input").fill("Hiếu E2E")
+            p1.locator("#btn-save-member-name").click()
+            p1.locator("#modal-rename-member").wait_for(state="hidden", timeout=5000)
+            p1.locator("#member-badge").filter(has_text="Hiếu E2E").wait_for(timeout=5000)
+
             p1.locator("#chat-input").fill("Tin nhan phong cong khai 111")
             p1.locator("#chat-send-btn").click()
             p1.locator("#chat-messages").filter(has_text="Tin nhan phong cong khai 111").wait_for(timeout=10000)
+            p1.locator("#chat-messages .chat-sender", has_text="Hiếu E2E").first.wait_for(timeout=5000)
 
             p2.locator("#chat-input").fill("Tin nhan phong bi mat 222")
             p2.locator("#chat-send-btn").click()

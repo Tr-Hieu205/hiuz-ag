@@ -3,14 +3,14 @@ import {
   clearIdentity,
   formatMemberLabel,
   renameIdentity,
-} from "./identity.js";
-import { createWebSocketClient } from "./websocket.js";
-import { initUpload, syncSmartFilterCheckbox } from "./upload.js";
-import { createExplorer } from "./explorer.js";
-import { createChat } from "./chat.js";
-import { createWorkspacesController } from "./workspaces.js";
-import { initLiquidGlass } from "./liquid-glass.js";
-import { initThemeToggle } from "./theme.js";
+} from "./identity.js?v=20261217a";
+import { createWebSocketClient } from "./websocket.js?v=20261217a";
+import { initUpload, syncSmartFilterCheckbox } from "./upload.js?v=20261217a";
+import { createExplorer } from "./explorer.js?v=20261217a";
+import { createChat } from "./chat.js?v=20261217a";
+import { createWorkspacesController } from "./workspaces.js?v=20261217a";
+import { initLiquidGlass } from "./liquid-glass.js?v=20261217a";
+import { initThemeToggle } from "./theme.js?v=20261217a";
 
 async function bootstrap() {
   const memberBadgeEl = document.getElementById("member-badge");

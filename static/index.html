@@ -19,7 +19,7 @@
     })();
   </script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317181c' stroke='%233291FF' stroke-width='2'/%3E%3Cpath d='M12 10L6 16l6 6M20 10l6 6-6 6M18 8l-4 16' fill='none' stroke='%233291FF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/static/css/styles.css">
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261217a">
 </head>
 <body>
   <div class="liquid-backdrop" aria-hidden="true">
@@ -507,15 +507,15 @@
   </dialog>
 
   <!-- Modal 5: Rename Member Display Name -->
-  <dialog id="modal-rename-member" data-testid="modal-rename-member" class="modal-dialog" aria-labelledby="modal-rename-member-title">
+  <dialog id="modal-rename-member" data-testid="modal-rename-member" class="glass-modal glass-modal-sm" aria-labelledby="modal-rename-member-title">
     <form id="form-rename-member" class="modal-card" method="dialog" novalidate>
       <div class="modal-header">
-        <h3 id="modal-rename-member-title" class="modal-title">Đổi tên hiển thị</h3>
-        <button type="button" class="btn-icon modal-close" data-close-modal="modal-rename-member" aria-label="Đóng">✕</button>
+        <h2 id="modal-rename-member-title" class="modal-title">Đổi tên hiển thị</h2>
+        <button type="button" class="btn btn-ghost btn-sm modal-close-btn" data-close-modal="modal-rename-member" aria-label="Đóng">×</button>
       </div>
       <div class="modal-body">
-        <p class="modal-desc">
-          Tên mới sẽ hiển thị ở tin nhắn và danh sách trực tuyến cùng mã <strong id="rename-member-id-preview">001</strong>. Để trống nếu muốn quay về mặc định.
+        <p class="modal-subtitle">
+          Tên mới sẽ hiển thị ở tin nhắn và danh sách trực tuyến cùng mã <strong id="rename-member-id-preview" class="modal-highlight">001</strong>. Để trống nếu muốn quay về mặc định.
         </p>
         <div class="form-field">
           <label class="form-label" for="rename-member-input">Tên hiển thị (tối đa 32 ký tự)</label>
@@ -528,11 +528,11 @@
             placeholder="VD: Hiếu, Minh Dev, Nhóm trưởng..."
             autocomplete="off"
           >
-          <div id="rename-member-error" data-testid="rename-member-error" class="field-error hidden" role="alert"></div>
+          <div id="rename-member-error" data-testid="rename-member-error" class="modal-error hidden" role="alert"></div>
         </div>
       </div>
-      <div class="modal-footer">
-        <button type="button" id="btn-clear-member-name" data-testid="btn-clear-member-name" class="btn btn-ghost">Dùng mã mặc định</button>
+      <div class="modal-footer modal-footer-split">
+        <button type="button" id="btn-clear-member-name" data-testid="btn-clear-member-name" class="btn btn-ghost btn-sm">Dùng mã mặc định</button>
         <div class="modal-footer-right">
           <button type="button" class="btn btn-secondary" data-close-modal="modal-rename-member">Hủy</button>
           <button type="submit" id="btn-save-member-name" data-testid="btn-save-member-name" class="btn btn-primary">Lưu tên</button>
@@ -541,6 +541,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="/static/js/main.js"></script>
+  <script type="module" src="/static/js/main.js?v=20261217a"></script>
 </body>
 </html>

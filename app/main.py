@@ -50,6 +50,7 @@ class _SafeStaticFiles(StaticFiles):
             )
             response.media_type = forced
             response.headers["content-type"] = content_type
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
         return response
 
 
@@ -154,7 +155,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         index_path = resolved_settings.static_dir / "index.html"
         if not index_path.is_file():
             raise HTTPException(status_code=404, detail="Frontend index.html not found")
-        return FileResponse(str(index_path))
+        return FileResponse(
+            str(index_path),
+            headers={"Cache-Control": "no-cache, must-revalidate"},
+        )
 
     return app
 
