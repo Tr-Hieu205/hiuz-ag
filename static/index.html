@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>CodeShare — Chia sẻ mã nguồn &amp; Thảo luận thời gian thực</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("codeshare_theme_v1");
+        var theme = t === "light" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", theme);
+        var m = document.querySelector('meta[name="color-scheme"]');
+        if (m) m.setAttribute("content", theme);
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    })();
+  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317181c' stroke='%233291FF' stroke-width='2'/%3E%3Cpath d='M12 10L6 16l6 6M20 10l6 6-6 6M18 8l-4 16' fill='none' stroke='%233291FF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+  <div class="liquid-backdrop" aria-hidden="true">
+    <div class="liquid-grid-veil"></div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar" data-glass-specular>
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">&lt;/&gt;</span>
+          <span class="brand-name">CodeShare</span>
+        </div>
+
+        <div class="workspace-switcher" id="workspace-switcher">
+          <button
+            type="button"
+            id="workspace-switcher-btn"
+            data-testid="workspace-switcher-btn"
+            class="workspace-trigger"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-controls="workspace-dropdown-menu"
+          >
+            <span id="workspace-current-icon" class="ws-icon ws-icon-public" aria-hidden="true"></span>
+            <span id="workspace-current-label" class="ws-current-label">Thư mục chung (Công khai)</span>
+            <svg class="ws-chevron" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6l4 4 4-4"/>
+            </svg>
+          </button>
+
+          <div
+            id="workspace-dropdown-menu"
+            data-testid="workspace-dropdown-menu"
+            class="workspace-dropdown hidden"
+            role="menu"
+            aria-label="Danh sách thư mục làm việc"
+          >
+            <div class="workspace-dropdown-header">
+              <span class="subpane-title">Không gian làm việc</span>
+              <span id="workspace-total-count" class="count-chip">1</span>
+            </div>
+            <div id="workspace-list" class="workspace-list"></div>
+            <div class="workspace-dropdown-footer">
+              <button
+                type="button"
+                id="btn-open-create-workspace"
+                data-testid="btn-open-create-workspace"
+                class="btn btn-primary btn-create-ws"
+              >
+                + Tạo thư mục mới
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          id="btn-header-manage-workspace"
+          data-testid="btn-header-manage-workspace"
+          class="btn btn-secondary btn-header-manage hidden"
+          title="Quản lý thư mục hiện tại (Đổi tên, đổi mật khẩu, xóa)"
+        >
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="8" cy="8" r="2.2"/>
+            <path d="M8 2.2v1.3M8 12.5v1.3M2.2 8h1.3M12.5 8h1.3M3.9 3.9l.95.95M11.15 11.15l.95.95M12.1 3.9l-.95.95M4.85 11.15l-.95.95"/>
+          </svg>
+          <span>Quản lý</span>
+        </button>
+
+        <div class="divider-v" aria-hidden="true"></div>
+        <div class="identity-group">
+          <span class="meta-label">Bạn là</span>
+          <span id="member-badge" data-testid="member-badge" class="member-badge">...</span>
+        </div>
+        <div class="online-group">
+          <span class="meta-label">Trực tuyến</span>
+          <div id="online-members" data-testid="online-members" class="online-members"></div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button
+          type="button"
+          id="theme-toggle-btn"
+          data-testid="theme-toggle-btn"
+          class="theme-toggle-btn"
+          aria-pressed="false"
+          aria-label="Đang ở chế độ Tối — bấm để chuyển sang chế độ Sáng"
+          title="Chuyển sang chế độ Sáng"
+        >
+          <span id="theme-toggle-icon" class="theme-toggle-icon" aria-hidden="true"></span>
+          <span id="theme-toggle-label" class="theme-toggle-label">Tối</span>
+        </button>
+
+        <label class="toggle-control cleanup-control" title="Tự động xóa mục quá 24 giờ">
+          <input type="checkbox" id="cleanup-toggle" data-testid="cleanup-toggle" checked>
+          <span class="toggle-track" aria-hidden="true"></span>
+          <span class="toggle-text">Tự dọn dẹp</span>
+          <span id="cleanup-badge" data-testid="cleanup-badge" class="status-pill status-pill-on">24h ON</span>
+        </label>
+        <div id="ws-status" class="ws-status ws-connecting" title="Trạng thái kết nối WebSocket">
+          <span class="ws-dot" aria-hidden="true"></span>
+          <span class="ws-label">Đang kết nối</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace-grid">
+      <!-- Left Column (7/12): Upload + Explorer + Code Preview -->
+      <section class="left-column min-w-0" aria-label="Tải lên và khám phá mã nguồn">
+        <!-- Upload Card -->
+        <section class="panel upload-panel" data-glass-specular>
+          <div id="dropzone" data-testid="dropzone" class="dropzone" tabindex="0" data-glass-specular>
+            <div class="dropzone-main">
+              <div class="dropzone-copy">
+                <div class="dropzone-title">Kéo thả file lẻ, file nén (.zip/.rar/.7z) hoặc nguyên thư mục vào đây</div>
+                <div class="dropzone-sub">Tự động nhận diện chế độ tải lên, giữ nguyên cây thư mục con và phát thông báo vào khung chat</div>
+              </div>
+              <div class="upload-actions">
+                <button type="button" id="btn-upload-files" class="btn btn-secondary">Tải file lẻ</button>
+                <button type="button" id="btn-upload-archive" class="btn btn-secondary">File nén (.zip/.rar/.7z)</button>
+                <button type="button" id="btn-upload-folder" class="btn btn-primary">Nguyên thư mục</button>
+              </div>
+            </div>
+
+            <div class="dropzone-footer">
+              <label class="checkbox-control">
+                <input type="checkbox" id="smart-filter-toggle" data-testid="smart-filter-toggle" autocomplete="off">
+                <span>Bộ lọc thông minh (bỏ qua <code>node_modules</code>, <code>.git</code>, <code>target</code>, <code>build</code>, <code>dist</code>, <code>__pycache__</code>, <code>.venv</code>)</span>
+              </label>
+              <span id="upload-status" class="upload-status" role="status" aria-live="polite"></span>
+            </div>
+
+            <div id="upload-progress-wrap" class="upload-progress-wrap hidden">
+              <div class="progress-track">
+                <div id="upload-progress-bar" class="progress-bar" style="width: 0%;"></div>
+              </div>
+              <div id="upload-progress-text" class="progress-text">0%</div>
+            </div>
+
+            <input type="file" id="input-files" class="sr-only" multiple>
+            <input type="file" id="input-archive" class="sr-only" accept=".zip,.rar,.7z">
+            <input type="file" id="input-folder" class="sr-only" webkitdirectory directory multiple>
+          </div>
+        </section>
+
+        <!-- Items + Explorer + Code Preview -->
+        <section class="panel explorer-panel min-w-0" data-glass-specular>
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <h2 class="panel-title">Kho mã nguồn đã chia sẻ</h2>
+              <span id="items-count" class="count-chip">0 mục</span>
+            </div>
+            <button type="button" id="btn-refresh-items" class="btn btn-ghost btn-sm" title="Làm mới danh sách">Làm mới</button>
+          </div>
+
+          <div class="explorer-body min-w-0">
+            <div id="items-list" data-testid="items-list" class="items-list min-w-0">
+              <div class="empty-state">Chưa có file hoặc dự án nào được tải lên.</div>
+            </div>
+
+            <div class="viewer-split min-w-0">
+              <div class="tree-pane min-w-0">
+                <div class="subpane-header">
+                  <span class="subpane-title">Cây thư mục</span>
+                  <span id="tree-active-name" class="subpane-meta">Chưa chọn dự án</span>
+                </div>
+                <div id="file-tree" data-testid="file-tree" class="file-tree min-w-0">
+                  <div class="empty-state">Chọn "Mở" trên file hoặc dự án .zip/thư mục để duyệt cây thư mục.</div>
+                </div>
+              </div>
+
+              <div class="preview-pane min-w-0">
+                <div id="code-preview" data-testid="code-preview" class="code-preview min-w-0">
+                  <div class="empty-state">Chọn một file mã nguồn để xem trước với tô màu cú pháp.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- Right Column (5/12): Real-time Chat & Dedicated AI Assistant Space -->
+      <aside class="right-column min-w-0" aria-label="Thảo luận thời gian thực và Trợ lý AI">
+        <section class="panel chat-panel min-w-0" data-glass-specular>
+          <div class="panel-header chat-panel-header">
+            <div class="panel-title-group">
+              <div class="right-view-tabs" role="tablist" aria-label="Chuyển giữa Thảo luận nhóm và Trợ lý AI">
+                <button type="button" id="view-tab-chat" data-testid="view-tab-chat" class="right-view-tab active" role="tab" aria-selected="true">
+                  <span>Thảo luận nhóm</span>
+                  <span id="chat-unread-badge" class="unread-badge hidden">0</span>
+                </button>
+                <button type="button" id="view-tab-ai" data-testid="view-tab-ai" class="right-view-tab" role="tab" aria-selected="false">
+                  <span>Trợ lý AI</span>
+                </button>
+              </div>
+              <span id="right-panel-badge" class="count-chip">Real-time WS</span>
+            </div>
+            <button type="button" id="btn-ai-new-chat" data-testid="btn-ai-new-chat" class="btn btn-ghost btn-sm hidden" title="Bắt đầu cuộc trò chuyện AI mới (không ảnh hưởng tin nhắn nhóm)">+ Hội thoại mới</button>
+          </div>
+
+          <div id="chat-messages" data-testid="chat-messages" class="chat-messages min-w-0">
+            <div class="empty-state">Chưa có tin nhắn nào. Hãy gửi tin nhắn hoặc đoạn code đầu tiên.</div>
+          </div>
+
+          <div id="ai-messages" data-testid="ai-messages" class="chat-messages ai-messages min-w-0 hidden">
+            <div class="empty-state ai-empty-state">
+              <div class="ai-empty-title">Không gian hỏi đáp Trợ lý AI (tách riêng với Thảo luận nhóm)</div>
+              <div class="ai-empty-desc">Gõ <code>@</code> hoặc kéo thả file/thư mục từ Cây thư mục vào khung nhập bên dưới để hỏi, giải thích hoặc sửa lỗi mã nguồn.</div>
+            </div>
+          </div>
+
+          <form id="chat-form" class="chat-composer">
+            <div class="composer-toolbar">
+              <div class="mode-switch" role="tablist" aria-label="Chế độ gửi tin">
+                <span class="glass-lens" aria-hidden="true"></span>
+                <button type="button" id="chat-mode-text" class="mode-btn active" role="tab" aria-selected="true">Tin nhắn</button>
+                <button type="button" id="chat-mode-snippet" class="mode-btn" role="tab" aria-selected="false">Code Snippet</button>
+                <button type="button" id="chat-mode-ai" data-testid="chat-mode-ai" class="mode-btn" role="tab" aria-selected="false">Hỏi AI</button>
+              </div>
+              <div id="snippet-fields" class="snippet-fields hidden">
+                <select id="snippet-lang" class="field-select" aria-label="Ngôn ngữ mã nguồn">
+                  <option value="python">Python</option>
+                  <option value="javascript">JavaScript</option>
+                  <option value="typescript">TypeScript</option>
+                  <option value="java">Java</option>
+                  <option value="csharp">C#</option>
+                  <option value="cpp">C++</option>
+                  <option value="c">C</option>
+                  <option value="html">HTML</option>
+                  <option value="css">CSS</option>
+                  <option value="sql">SQL</option>
+                  <option value="json">JSON</option>
+                  <option value="xml">XML</option>
+                  <option value="markdown">Markdown</option>
+                  <option value="bash">Shell / Bash</option>
+                  <option value="yaml">YAML</option>
+                  <option value="plaintext">Plaintext</option>
+                </select>
+                <input type="text" id="snippet-title" class="field-input" placeholder="Tên file / tiêu đề (tuỳ chọn)" maxlength="120">
+              </div>
+            </div>
+
+            <div id="ai-controls-bar" data-testid="ai-controls-bar" class="ai-controls-bar hidden">
+              <div class="ai-controls-top">
+                <span class="ai-hint">Gõ <code>@</code> hoặc kéo thả file/thư mục vào khung nhập làm ngữ cảnh</span>
+                <div class="ai-visibility-toggle" role="radiogroup" aria-label="Phạm vi hiển thị câu trả lời AI">
+                  <label class="ai-vis-option">
+                    <input type="radio" name="ai-visibility" id="ai-vis-private" value="private" checked>
+                    <span>Chỉ mình tôi</span>
+                  </label>
+                  <label class="ai-vis-option">
+                    <input type="radio" name="ai-visibility" id="ai-vis-room" value="room">
+                    <span>Chia sẻ phòng</span>
+                  </label>
+                </div>
+              </div>
+              <div id="ai-context-chips" data-testid="ai-context-chips" class="ai-context-chips hidden"></div>
+            </div>
+
+            <div class="composer-input-wrap">
+              <div id="ai-mention-menu" data-testid="ai-mention-menu" class="ai-mention-menu hidden" role="listbox" aria-label="Chọn file hoặc thư mục làm ngữ cảnh"></div>
+              <div class="composer-input-row">
+                <textarea id="chat-input" class="chat-input" rows="2" placeholder="Nhập tin nhắn... (Enter để gửi, Shift+Enter xuống dòng, gõ @ai để hỏi nhanh)"></textarea>
+                <button type="submit" id="chat-send-btn" class="btn btn-primary btn-send">Gửi</button>
+              </div>
+            </div>
+          </form>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Modal 1: Tạo thư mục mới -->
+  <dialog id="modal-create-workspace" data-testid="modal-create-workspace" class="glass-modal" aria-labelledby="create-ws-title">
+    <form id="form-create-workspace" class="modal-card" method="dialog" novalidate>
+      <div class="modal-header">
+        <h2 id="create-ws-title" class="modal-title">Tạo thư mục mới</h2>
+        <button type="button" class="btn btn-ghost btn-sm modal-close-btn" data-close-modal="modal-create-workspace" aria-label="Đóng">×</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-field">
+          <label class="form-label" for="create-ws-name">Tên thư mục</label>
+          <input
+            type="text"
+            id="create-ws-name"
+            data-testid="create-ws-name"
+            class="field-input modal-input"
+            maxlength="80"
+            placeholder="VD: DoAn_HePhanTan, Nhom_01..."
+            autocomplete="off"
+            required
+          >
+          <div id="create-ws-name-error" data-testid="create-ws-name-error" class="field-error hidden" role="alert"></div>
+        </div>
+
+        <div class="form-field">
+          <span class="form-label">Chế độ truy cập</span>
+          <div class="access-radio-group" role="radiogroup" aria-label="Chế độ truy cập thư mục">
+            <label class="access-option">
+              <input type="radio" name="create-ws-mode" id="create-ws-public" value="public" checked>
+              <span class="access-option-card">
+                <span class="access-option-title">Công khai (Public)</span>
+                <span class="access-option-desc">Ai cũng có thể xem, tải file và nhắn tin.</span>
+              </span>
+            </label>
+            <label class="access-option">
+              <input type="radio" name="create-ws-mode" id="create-ws-private" value="private">
+              <span class="access-option-card">
+                <span class="access-option-title">Khóa mật khẩu (Private)</span>
+                <span class="access-option-desc">Chỉ người nhập đúng mật khẩu mới mở khóa được.</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div id="create-ws-password-wrap" class="form-field hidden">
+          <label class="form-label" for="create-ws-password">Mật khẩu thư mục</label>
+          <div class="password-input-wrap">
+            <input
+              type="password"
+              id="create-ws-password"
+              data-testid="create-ws-password"
+              class="field-input modal-input"
+              maxlength="128"
+              placeholder="Nhập mật khẩu bảo vệ..."
+              autocomplete="new-password"
+            >
+            <button type="button" class="btn btn-ghost btn-sm pw-toggle-btn" data-toggle-pw="create-ws-password" aria-label="Hiện mật khẩu">Hiện</button>
+          </div>
+        </div>
+
+        <div id="create-ws-error" class="modal-error hidden" role="alert"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="modal-create-workspace">Hủy</button>
+        <button type="submit" id="btn-submit-create-workspace" data-testid="btn-submit-create-workspace" class="btn btn-primary">Tạo thư mục</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal 2: Mở khóa thư mục Private -->
+  <dialog id="modal-unlock-workspace" data-testid="modal-unlock-workspace" class="glass-modal" aria-labelledby="unlock-ws-title">
+    <form id="form-unlock-workspace" class="modal-card" method="dialog" novalidate>
+      <div class="modal-header">
+        <h2 id="unlock-ws-title" class="modal-title">Mở khóa thư mục</h2>
+        <button type="button" class="btn btn-ghost btn-sm modal-close-btn" data-close-modal="modal-unlock-workspace" aria-label="Đóng">×</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-subtitle">
+          Thư mục <strong id="unlock-ws-name" class="modal-highlight"></strong> đang được bảo vệ bằng mật khẩu.
+        </p>
+
+        <div class="form-field">
+          <label class="form-label" for="unlock-ws-password">Nhập mật khẩu</label>
+          <div class="password-input-wrap">
+            <input
+              type="password"
+              id="unlock-ws-password"
+              data-testid="unlock-ws-password"
+              class="field-input modal-input"
+              maxlength="128"
+              placeholder="Mật khẩu thư mục..."
+              autocomplete="current-password"
+              required
+            >
+            <button type="button" class="btn btn-ghost btn-sm pw-toggle-btn" data-toggle-pw="unlock-ws-password" aria-label="Hiện mật khẩu">Hiện</button>
+          </div>
+        </div>
+
+        <div id="unlock-ws-error" class="modal-error hidden" role="alert"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="modal-unlock-workspace">Hủy</button>
+        <button type="submit" id="btn-submit-unlock-workspace" data-testid="btn-submit-unlock-workspace" class="btn btn-primary">Mở khóa</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal 3: Quản lý thư mục (Đổi tên / Đổi mật khẩu / Xóa) -->
+  <dialog id="modal-manage-workspace" data-testid="modal-manage-workspace" class="glass-modal" aria-labelledby="manage-ws-title">
+    <form id="form-manage-workspace" class="modal-card" method="dialog" novalidate>
+      <div class="modal-header">
+        <h2 id="manage-ws-title" class="modal-title">Quản lý thư mục</h2>
+        <button type="button" class="btn btn-ghost btn-sm modal-close-btn" data-close-modal="modal-manage-workspace" aria-label="Đóng">×</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-field">
+          <label class="form-label" for="manage-ws-name">Tên thư mục</label>
+          <input
+            type="text"
+            id="manage-ws-name"
+            data-testid="manage-ws-name"
+            class="field-input modal-input"
+            maxlength="80"
+            autocomplete="off"
+            required
+          >
+          <div id="manage-ws-name-error" data-testid="manage-ws-name-error" class="field-error hidden" role="alert"></div>
+        </div>
+
+        <div class="form-field">
+          <span class="form-label">Chế độ truy cập</span>
+          <div class="access-radio-group" role="radiogroup" aria-label="Đổi chế độ truy cập">
+            <label class="access-option">
+              <input type="radio" name="manage-ws-mode" id="manage-ws-public" value="public">
+              <span class="access-option-card">
+                <span class="access-option-title">Công khai (Public)</span>
+                <span class="access-option-desc">Bỏ khóa mật khẩu, mở cho mọi người.</span>
+              </span>
+            </label>
+            <label class="access-option">
+              <input type="radio" name="manage-ws-mode" id="manage-ws-private" value="private">
+              <span class="access-option-card">
+                <span class="access-option-title">Khóa mật khẩu (Private)</span>
+                <span class="access-option-desc">Đổi mật khẩu sẽ tự đăng xuất các phiên cũ.</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div id="manage-ws-password-wrap" class="form-field hidden">
+          <label class="form-label" for="manage-ws-password">Mật khẩu mới</label>
+          <div class="password-input-wrap">
+            <input
+              type="password"
+              id="manage-ws-password"
+              data-testid="manage-ws-password"
+              class="field-input modal-input"
+              maxlength="128"
+              placeholder="Để trống nếu giữ mật khẩu cũ..."
+              autocomplete="new-password"
+            >
+            <button type="button" class="btn btn-ghost btn-sm pw-toggle-btn" data-toggle-pw="manage-ws-password" aria-label="Hiện mật khẩu">Hiện</button>
+          </div>
+        </div>
+
+        <div id="manage-ws-error" class="modal-error hidden" role="alert"></div>
+      </div>
+
+      <div class="modal-footer modal-footer-split">
+        <button type="button" id="btn-delete-workspace" data-testid="btn-delete-workspace" class="btn btn-danger-ghost">Xóa thư mục</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-manage-workspace">Hủy</button>
+          <button type="submit" id="btn-submit-manage-workspace" data-testid="btn-submit-manage-workspace" class="btn btn-primary">Lưu thay đổi</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal 4: Xác nhận xóa thư mục (Xóa / Không) -->
+  <dialog id="modal-confirm-delete-workspace" data-testid="modal-confirm-delete-workspace" class="glass-modal glass-modal-sm" aria-labelledby="confirm-delete-ws-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="confirm-delete-ws-title" class="modal-title">Xác nhận xóa thư mục</h2>
+        <button type="button" class="btn btn-ghost btn-sm modal-close-btn" data-close-modal="modal-confirm-delete-workspace" aria-label="Đóng">×</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-subtitle">
+          Bạn có chắc muốn xóa vĩnh viễn thư mục <strong id="confirm-delete-ws-name" class="modal-highlight"></strong> không? Toàn bộ file và lịch sử chat bên trong sẽ bị xóa sạch và không thể khôi phục.
+        </p>
+        <div id="confirm-delete-ws-error" class="modal-error hidden" role="alert"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-cancel-delete-workspace" data-testid="btn-cancel-delete-workspace" class="btn btn-secondary">Không</button>
+        <button type="button" id="btn-confirm-delete-workspace" data-testid="btn-confirm-delete-workspace" class="btn btn-danger">Xóa</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+</html>

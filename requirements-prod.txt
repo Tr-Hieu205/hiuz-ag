@@ -1,0 +1,7 @@
+fastapi==0.162.0
+uvicorn[standard]==0.54.0
+websockets==17.2
+python-multipart==0.0.33
+aiofiles==23.2.1
+google-genai==2.33.0
+python-dotenv==1.2.4
