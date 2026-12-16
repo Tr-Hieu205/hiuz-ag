@@ -148,3 +148,82 @@ def test_server_restart_preserves_seq_chat_history_and_items(tmp_path: Path) -> 
         dl_resp = client2.get(f"/api/items/{item_id}/download")
         assert dl_resp.status_code == 200
         assert dl_resp.content == payload_bytes
+
+
+def test_member_display_name_rename_and_chat_propagation(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path)
+    with TestClient(create_app(settings)) as client:
+        m1 = claim_member(client)
+        assert m1["display_name"] is None
+
+        bad_auth = client.patch(
+            "/api/identity/name",
+            json={
+                "member_id": m1["member_id"],
+                "session_token": "wrong-token",
+                "display_name": "Hiếu",
+            },
+        )
+        assert bad_auth.status_code == 403
+
+        too_long = client.patch(
+            "/api/identity/name",
+            json={
+                "member_id": m1["member_id"],
+                "session_token": m1["session_token"],
+                "display_name": "X" * 33,
+            },
+        )
+        assert too_long.status_code == 400
+
+        with client.websocket_connect(
+            f"/ws/{m1['member_id']}?token={m1['session_token']}&workspace_id=public"
+        ) as ws1:
+            ws1.receive_json()  # presence
+            renamed = client.patch(
+                "/api/identity/name",
+                json={
+                    "member_id": m1["member_id"],
+                    "session_token": m1["session_token"],
+                    "display_name": "  Hiếu   Dev  ",
+                },
+            )
+            assert renamed.status_code == 200
+            assert renamed.json() == {"member_id": "001", "display_name": "Hiếu Dev"}
+
+            broadcast = ws1.receive_json()
+            assert broadcast["type"] == "member_renamed"
+            assert broadcast["member_id"] == "001"
+            assert broadcast["display_name"] == "Hiếu Dev"
+
+            names_resp = client.get("/api/identity/names?ids=001")
+            assert names_resp.status_code == 200
+            assert names_resp.json()["member_names"] == {"001": "Hiếu Dev"}
+
+            ws1.send_json({"type": "chat_text", "content": "Xin chào"})
+            chat_frame = ws1.receive_json()
+            assert chat_frame["type"] == "chat_message"
+            assert chat_frame["message"]["sender_name"] == "Hiếu Dev"
+
+        hist = client.get("/api/chat/history?workspace_id=public").json()["messages"]
+        assert len(hist) == 1
+        assert hist[0]["sender_name"] == "Hiếu Dev"
+
+        reclaimed = claim_member(
+            client,
+            member_id="001",
+            session_token=str(m1["session_token"]),
+        )
+        assert reclaimed["display_name"] == "Hiếu Dev"
+
+        cleared = client.patch(
+            "/api/identity/name",
+            json={
+                "member_id": "001",
+                "session_token": m1["session_token"],
+                "display_name": "   ",
+            },
+        )
+        assert cleared.status_code == 200
+        assert cleared.json() == {"member_id": "001", "display_name": None}
+

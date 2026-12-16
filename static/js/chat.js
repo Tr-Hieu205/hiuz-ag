@@ -90,7 +90,7 @@ async function readTextFromFile(file) {
   }
 }
 
-export function createChat({ getIdentity, getWorkspaceContext, sendFrame, onAccessDenied }) {
+export function createChat({ getIdentity, getMemberDisplayName, getWorkspaceContext, sendFrame, onAccessDenied }) {
   const messagesEl = document.getElementById("chat-messages");
   const aiMessagesEl = document.getElementById("ai-messages");
   const viewTabChatBtn = document.getElementById("view-tab-chat");
@@ -334,7 +334,12 @@ export function createChat({ getIdentity, getWorkspaceContext, sendFrame, onAcce
     header.className = "chat-msg-header";
     const sender = document.createElement("span");
     sender.className = "chat-sender";
-    sender.textContent = `[${msg.sender_id}]:`;
+    const resolvedName =
+      (typeof msg.sender_name === "string" && msg.sender_name.trim()) ||
+      (typeof getMemberDisplayName === "function" ? getMemberDisplayName(msg.sender_id) : "") ||
+      "";
+    sender.dataset.memberId = String(msg.sender_id || "");
+    sender.textContent = resolvedName ? `[${resolvedName} · ${msg.sender_id}]:` : `[${msg.sender_id}]:`;
     const time = document.createElement("span");
     time.className = "chat-time";
     time.textContent = formatTime(msg.created_at);
@@ -1053,11 +1058,24 @@ export function createChat({ getIdentity, getWorkspaceContext, sendFrame, onAcce
 
   setMode("text");
 
+  function updateMemberNameInMessages(memberId, displayName) {
+    if (!memberId) return;
+    const cleanName = typeof displayName === "string" ? displayName.trim() : "";
+    const label = cleanName ? `[${cleanName} · ${memberId}]:` : `[${memberId}]:`;
+    const nodes = messagesEl.querySelectorAll(".chat-sender[data-member-id]");
+    for (const node of nodes) {
+      if (node.dataset.memberId === String(memberId)) {
+        node.textContent = label;
+      }
+    }
+  }
+
   return {
     appendMessage,
     setHistory,
     clear,
     refreshHistory,
     invalidateAiContext,
+    updateMemberNameInMessages,
   };
 }

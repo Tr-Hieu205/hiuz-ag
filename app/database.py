@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS app_settings (
 CREATE TABLE IF NOT EXISTS members (
     member_id TEXT PRIMARY KEY,
     session_token TEXT NOT NULL,
+    display_name TEXT,
     created_at TEXT NOT NULL,
     last_seen_at TEXT NOT NULL
 );
@@ -179,6 +180,13 @@ class Database:
 
     @staticmethod
     def _migrate_columns(conn: sqlite3.Connection) -> None:
+        member_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(members);").fetchall()
+        }
+        if "display_name" not in member_cols:
+            conn.execute("ALTER TABLE members ADD COLUMN display_name TEXT;")
+
         ws_cols = {
             row["name"]
             for row in conn.execute("PRAGMA table_info(workspaces);").fetchall()

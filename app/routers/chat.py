@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 
 from app.database import DEFAULT_WORKSPACE_ID, Database, utc_now_str
-from app.services.identity_service import verify_member_token
+from app.services.identity_service import get_member_display_name, verify_member_token
 from app.services.workspace_service import WorkspaceError, require_workspace_access
 
 MAX_TEXT_LEN = 20000
@@ -23,10 +23,20 @@ def _fetch_chat_history(db: Database, workspace_id: str, limit: int) -> list[dic
     with db.read() as conn:
         rows = conn.execute(
             """
-            SELECT id, workspace_id, sender_id, msg_type, content, language, title, created_at
-            FROM chat_messages
-            WHERE workspace_id = ?
-            ORDER BY id DESC
+            SELECT
+                c.id,
+                c.workspace_id,
+                c.sender_id,
+                m.display_name AS sender_name,
+                c.msg_type,
+                c.content,
+                c.language,
+                c.title,
+                c.created_at
+            FROM chat_messages c
+            LEFT JOIN members m ON m.member_id = c.sender_id
+            WHERE c.workspace_id = ?
+            ORDER BY c.id DESC
             LIMIT ?
             """,
             (workspace_id, safe_limit),
@@ -37,6 +47,7 @@ def _fetch_chat_history(db: Database, workspace_id: str, limit: int) -> list[dic
             "id": int(r["id"]),
             "workspace_id": r["workspace_id"],
             "sender_id": r["sender_id"],
+            "sender_name": r["sender_name"],
             "msg_type": r["msg_type"],
             "content": r["content"],
             "language": r["language"],
@@ -72,6 +83,7 @@ def _insert_chat_message(
         "id": msg_id,
         "workspace_id": workspace_id,
         "sender_id": sender_id,
+        "sender_name": get_member_display_name(db, sender_id),
         "msg_type": msg_type,
         "content": content,
         "language": language,

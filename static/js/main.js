@@ -1,4 +1,9 @@
-import { claimIdentity, clearIdentity } from "./identity.js";
+import {
+  claimIdentity,
+  clearIdentity,
+  formatMemberLabel,
+  renameIdentity,
+} from "./identity.js";
 import { createWebSocketClient } from "./websocket.js";
 import { initUpload, syncSmartFilterCheckbox } from "./upload.js";
 import { createExplorer } from "./explorer.js";
@@ -21,14 +26,48 @@ async function bootstrap() {
   let chat = null;
   let workspacesCtrl = null;
   let handlingRevocation = false;
+  let lastOnlineMembers = [];
+  const memberNames = new Map();
+  if (identity.display_name) {
+    memberNames.set(identity.member_id, identity.display_name);
+  }
+
+  function getMemberDisplayName(memberId) {
+    if (!memberId) return null;
+    return memberNames.get(String(memberId)) || null;
+  }
+
+  function setMemberDisplayName(memberId, displayName) {
+    if (!memberId) return;
+    const key = String(memberId);
+    const clean = typeof displayName === "string" ? displayName.trim() : "";
+    if (clean) {
+      memberNames.set(key, clean);
+    } else {
+      memberNames.delete(key);
+    }
+    if (key === identity.member_id) {
+      identity.display_name = clean || null;
+      updateMemberBadge();
+    }
+    renderOnlineMembers(lastOnlineMembers);
+    if (chat) {
+      chat.updateMemberNameInMessages(key, clean || null);
+    }
+  }
 
   function updateMemberBadge() {
-    memberBadgeEl.textContent = identity.member_id;
+    memberBadgeEl.textContent = formatMemberLabel(
+      identity.member_id,
+      identity.display_name
+    );
+    memberBadgeEl.title = "Bấm để đổi tên hiển thị";
   }
 
   function renderOnlineMembers(members) {
     onlineMembersEl.innerHTML = "";
     const list = Array.isArray(members) ? members : [];
+    lastOnlineMembers = list;
     if (list.length === 0) {
       const empty = document.createElement("span");
       empty.className = "meta-label";
@@ -39,7 +78,8 @@ async function bootstrap() {
     for (const id of list) {
       const pill = document.createElement("span");
       pill.className = `online-pill${id === identity.member_id ? " is-self" : ""}`;
-      pill.textContent = id === identity.member_id ? `${id} (bạn)` : id;
+      const label = formatMemberLabel(id, getMemberDisplayName(id));
+      pill.textContent = id === identity.member_id ? `${label} (bạn)` : label;
       onlineMembersEl.appendChild(pill);
     }
   }
@@ -55,6 +95,34 @@ async function bootstrap() {
     wsLabelEl.textContent = label;
   }
 
+  async function refreshMemberNames(memberIds) {
+    const missing = (Array.isArray(memberIds) ? memberIds : []).filter(
+      (id) => id && !memberNames.has(String(id))
+    );
+    if (missing.length === 0) return;
+    try {
+      const res = await fetch(
+        `/api/identity/names?ids=${encodeURIComponent(missing.join(","))}`
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.member_names && typeof data.member_names === "object") {
+        let changed = false;
+        for (const [mid, dname] of Object.entries(data.member_names)) {
+          if (typeof dname === "string" && dname.trim()) {
+            memberNames.set(mid, dname.trim());
+            changed = true;
+          }
+        }
+        if (changed) {
+          renderOnlineMembers(lastOnlineMembers);
+        }
+      }
+    } catch {
+      // Ignore transient failure
+    }
+  }
+
   async function refreshOnlineForActiveWorkspace() {
     try {
       const ctx = workspacesCtrl.getWorkspaceContext();
@@ -65,7 +133,9 @@ async function bootstrap() {
       );
       if (res.ok) {
         const data = await res.json();
-        renderOnlineMembers(data.online_members || []);
+        const online = data.online_members || [];
+        renderOnlineMembers(online);
+        refreshMemberNames(online);
       }
     } catch {
       // Ignore transient failure
@@ -145,9 +215,18 @@ async function bootstrap() {
       switch (frame.type) {
         case "presence":
           renderOnlineMembers(frame.online_members);
+          refreshMemberNames(frame.online_members);
+          break;
+        case "member_renamed":
+          if (frame.member_id) {
+            setMemberDisplayName(frame.member_id, frame.display_name || null);
+          }
           break;
         case "chat_message":
           if (frame.message) {
+            if (frame.message.sender_id && frame.message.sender_name) {
+              memberNames.set(frame.message.sender_id, frame.message.sender_name);
+            }
             const activeWid = workspacesCtrl.getWorkspaceContext().workspaceId;
             if (!frame.message.workspace_id || frame.message.workspace_id === activeWid) {
               chat.appendMessage(frame.message);
@@ -202,10 +281,113 @@ async function bootstrap() {
 
   chat = createChat({
     getIdentity: () => identity,
+    getMemberDisplayName,
     getWorkspaceContext: () => workspacesCtrl.getWorkspaceContext(),
     sendFrame: (payload) => wsClient.send(payload),
     onAccessDenied: (wid) => handleAccessRevoked(wid),
   });
+
+  // Rename Member Display Name Modal
+  const btnRenameMember = document.getElementById("btn-rename-member");
+  const modalRenameMember = document.getElementById("modal-rename-member");
+  const formRenameMember = document.getElementById("form-rename-member");
+  const renameMemberInput = document.getElementById("rename-member-input");
+  const renameMemberError = document.getElementById("rename-member-error");
+  const renameMemberIdPreview = document.getElementById("rename-member-id-preview");
+  const btnClearMemberName = document.getElementById("btn-clear-member-name");
+  const btnSaveMemberName = document.getElementById("btn-save-member-name");
+
+  function openRenameModal() {
+    if (!modalRenameMember) return;
+    if (renameMemberIdPreview) {
+      renameMemberIdPreview.textContent = identity.member_id || "";
+    }
+    if (renameMemberInput) {
+      renameMemberInput.value = identity.display_name || "";
+      renameMemberInput.classList.remove("input-invalid");
+    }
+    if (renameMemberError) {
+      renameMemberError.textContent = "";
+      renameMemberError.classList.add("hidden");
+    }
+    if (!modalRenameMember.open) {
+      modalRenameMember.showModal();
+    }
+    if (renameMemberInput) {
+      renameMemberInput.focus();
+      renameMemberInput.select();
+    }
+  }
+
+  function closeRenameModal() {
+    if (modalRenameMember && modalRenameMember.open) {
+      modalRenameMember.close();
+    }
+  }
+
+  async function submitRename(nextName) {
+    if (renameMemberError) {
+      renameMemberError.textContent = "";
+      renameMemberError.classList.add("hidden");
+    }
+    if (renameMemberInput) {
+      renameMemberInput.classList.remove("input-invalid");
+    }
+    if (btnSaveMemberName) btnSaveMemberName.disabled = true;
+    if (btnClearMemberName) btnClearMemberName.disabled = true;
+    try {
+      const updated = await renameIdentity(
+        identity.member_id,
+        identity.session_token,
+        nextName
+      );
+      setMemberDisplayName(updated.member_id, updated.display_name || null);
+      closeRenameModal();
+    } catch (err) {
+      if (renameMemberError) {
+        renameMemberError.textContent =
+          err && err.message ? err.message : "Không thể đổi tên hiển thị.";
+        renameMemberError.classList.remove("hidden");
+      }
+      if (renameMemberInput) {
+        renameMemberInput.classList.add("input-invalid");
+        renameMemberInput.focus();
+      }
+    } finally {
+      if (btnSaveMemberName) btnSaveMemberName.disabled = false;
+      if (btnClearMemberName) btnClearMemberName.disabled = false;
+    }
+  }
+
+  if (btnRenameMember) {
+    btnRenameMember.addEventListener("click", openRenameModal);
+  }
+  memberBadgeEl.classList.add("is-clickable");
+  memberBadgeEl.addEventListener("click", openRenameModal);
+
+  if (modalRenameMember) {
+    modalRenameMember
+      .querySelectorAll('[data-close-modal="modal-rename-member"]')
+      .forEach((btn) => btn.addEventListener("click", closeRenameModal));
+    modalRenameMember.addEventListener("click", (event) => {
+      if (event.target === modalRenameMember) {
+        closeRenameModal();
+      }
+    });
+  }
+
+  if (formRenameMember) {
+    formRenameMember.addEventListener("submit", (event) => {
+      event.preventDefault();
+      submitRename(renameMemberInput ? renameMemberInput.value : "");
+    });
+  }
+
+  if (btnClearMemberName) {
+    btnClearMemberName.addEventListener("click", () => {
+      submitRename("");
+    });
+  }
 
   initUpload({
     getIdentity: () => identity,

@@ -534,6 +534,19 @@ body {
   font-variant-numeric: tabular-nums;
   font-weight: 650;
   font-size: 12px;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.member-badge.is-clickable {
+  cursor: pointer;
+  transition: transform 140ms var(--ease), border-color 140ms var(--ease);
+}
+
+.member-badge.is-clickable:hover {
+  border-color: var(--accent);
 }
 
 .online-members {
@@ -1474,6 +1487,21 @@ body {
 
 .chat-panel-header {
   padding: 8px 14px;
+}
+
+.chat-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-rename-member {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
 }
 
 .right-view-tabs {

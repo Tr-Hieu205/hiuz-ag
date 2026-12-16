@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from app.database import DEFAULT_WORKSPACE_ID, Database, utc_now_str
+from app.services.identity_service import get_member_display_name
 from app.services.ai_service import (
     AIError,
     collect_context_snippets,
@@ -50,11 +51,13 @@ def _persist_shared_ai_message(
 ) -> dict[str, Any]:
     now_str = utc_now_str()
     clean_sender = (sender_id or "001").strip()[:24]
+    sender_name = get_member_display_name(db, clean_sender)
+    sender_label = f"{sender_name} ({clean_sender})" if sender_name else clean_sender
     short_prompt = " ".join(prompt.strip().split())
     if len(short_prompt) > 100:
         short_prompt = short_prompt[:97] + "..."
     ctx_suffix = f" ({len(included_files)} file)" if included_files else ""
-    title = f"[{clean_sender}] {short_prompt}{ctx_suffix}"
+    title = f"[{sender_label}] {short_prompt}{ctx_suffix}"
 
     with db.transaction(immediate=True) as conn:
         cur = conn.execute(

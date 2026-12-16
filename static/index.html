@@ -219,7 +219,15 @@
               </div>
               <span id="right-panel-badge" class="count-chip">Real-time WS</span>
             </div>
-            <button type="button" id="btn-ai-new-chat" data-testid="btn-ai-new-chat" class="btn btn-ghost btn-sm hidden" title="Bắt đầu cuộc trò chuyện AI mới (không ảnh hưởng tin nhắn nhóm)">+ Hội thoại mới</button>
+            <div class="chat-header-actions">
+              <button type="button" id="btn-rename-member" data-testid="btn-rename-member" class="btn btn-ghost btn-sm btn-rename-member" title="Đổi tên hiển thị trong phòng tin nhắn">
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M11.3 2.7a1.5 1.5 0 0 1 2.1 2.1L5.8 12.4 2.5 13.5l1.1-3.3 7.7-7.5Z"/>
+                </svg>
+                <span>Đổi tên</span>
+              </button>
+              <button type="button" id="btn-ai-new-chat" data-testid="btn-ai-new-chat" class="btn btn-ghost btn-sm hidden" title="Bắt đầu cuộc trò chuyện AI mới (không ảnh hưởng tin nhắn nhóm)">+ Hội thoại mới</button>
+            </div>
           </div>
 
           <div id="chat-messages" data-testid="chat-messages" class="chat-messages min-w-0">
@@ -496,6 +504,41 @@
         <button type="button" id="btn-confirm-delete-workspace" data-testid="btn-confirm-delete-workspace" class="btn btn-danger">Xóa</button>
       </div>
     </div>
+  </dialog>
+
+  <!-- Modal 5: Rename Member Display Name -->
+  <dialog id="modal-rename-member" data-testid="modal-rename-member" class="modal-dialog" aria-labelledby="modal-rename-member-title">
+    <form id="form-rename-member" class="modal-card" method="dialog" novalidate>
+      <div class="modal-header">
+        <h3 id="modal-rename-member-title" class="modal-title">Đổi tên hiển thị</h3>
+        <button type="button" class="btn-icon modal-close" data-close-modal="modal-rename-member" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          Tên mới sẽ hiển thị ở tin nhắn và danh sách trực tuyến cùng mã <strong id="rename-member-id-preview">001</strong>. Để trống nếu muốn quay về mặc định.
+        </p>
+        <div class="form-field">
+          <label class="form-label" for="rename-member-input">Tên hiển thị (tối đa 32 ký tự)</label>
+          <input
+            type="text"
+            id="rename-member-input"
+            data-testid="rename-member-input"
+            class="field-input modal-input"
+            maxlength="32"
+            placeholder="VD: Hiếu, Minh Dev, Nhóm trưởng..."
+            autocomplete="off"
+          >
+          <div id="rename-member-error" data-testid="rename-member-error" class="field-error hidden" role="alert"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-clear-member-name" data-testid="btn-clear-member-name" class="btn btn-ghost">Dùng mã mặc định</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-rename-member">Hủy</button>
+          <button type="submit" id="btn-save-member-name" data-testid="btn-save-member-name" class="btn btn-primary">Lưu tên</button>
+        </div>
+      </div>
+    </form>
   </dialog>
 
   <script type="module" src="/static/js/main.js"></script>
