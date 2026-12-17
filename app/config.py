@@ -50,7 +50,7 @@ class Settings:
     supabase_url: str = ""
     supabase_service_role_key: str = ""
     supabase_bucket: str = "codeshare-backup"
-    cloud_sync_interval_seconds: int = 60
+    cloud_sync_interval_seconds: int = 30
 
 
 def _parse_bool_env(name: str, default: bool) -> bool:
@@ -94,5 +94,5 @@ def get_settings(base_dir: Path | None = None) -> Settings:
         supabase_url=(os.getenv("SUPABASE_URL") or "").strip(),
         supabase_service_role_key=(os.getenv("SUPABASE_SERVICE_ROLE_KEY") or "").strip(),
         supabase_bucket=(os.getenv("SUPABASE_BUCKET") or "codeshare-backup").strip() or "codeshare-backup",
-        cloud_sync_interval_seconds=_parse_int_env("CODESHARE_CLOUD_SYNC_INTERVAL_SECONDS", 60, minimum=15),
+        cloud_sync_interval_seconds=_parse_int_env("CODESHARE_CLOUD_SYNC_INTERVAL_SECONDS", 30, minimum=15),
     )

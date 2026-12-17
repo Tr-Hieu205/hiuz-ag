@@ -87,3 +87,49 @@ def test_cloud_sync_snapshot_roundtrip(tmp_path: Path, monkeypatch) -> None:
     restored_conn.close()
     assert rows == [("persisted_row",)]
     assert (dst_storage / "ws1" / "hello.py").read_text(encoding="utf-8") == "print('hiuz-ag')\n"
+
+
+def test_cloud_sync_auto_creates_missing_bucket(tmp_path: Path, monkeypatch) -> None:
+    from urllib.error import HTTPError
+
+    src_data = tmp_path / "src_data"
+    src_storage = src_data / "storage"
+    src_storage.mkdir(parents=True)
+    src_db = src_data / "codeshare.db"
+    conn = sqlite3.connect(str(src_db))
+    conn.execute("CREATE TABLE demo (id INTEGER PRIMARY KEY)")
+    conn.commit()
+    conn.close()
+
+    bucket_created = False
+    stored: dict[str, bytes] = {}
+
+    def fake_urlopen(req, timeout=20):
+        nonlocal bucket_created
+        url = req.full_url
+        if url.endswith("/storage/v1/bucket") and req.get_method() == "POST":
+            bucket_created = True
+            return _FakeResponse(b'{"name":"codeshare-backup"}', 200)
+        if "/storage/v1/object/" in url and req.get_method() == "POST":
+            if not bucket_created:
+                raise HTTPError(url, 404, "Bucket not found", {}, None)
+            stored[url] = req.data
+            return _FakeResponse(b'{"Key":"ok"}', 200)
+        raise AssertionError(f"Unexpected call {req.get_method()} {url}")
+
+    monkeypatch.setattr("app.services.cloud_sync.urlopen", fake_urlopen)
+
+    settings = Settings(
+        base_dir=tmp_path,
+        data_dir=src_data,
+        db_path=src_db,
+        storage_dir=src_storage,
+        static_dir=tmp_path,
+        supabase_url="https://demo.supabase.co",
+        supabase_service_role_key="service-role-secret",
+        supabase_bucket="codeshare-backup",
+    )
+    sync = CloudSnapshotSync(settings)
+    assert sync.sync_now() is True
+    assert bucket_created is True
+    assert len(stored) == 1

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import io
+import json
 import logging
 import os
 import sqlite3
@@ -52,6 +53,26 @@ class CloudSnapshotSync:
 
     def _object_endpoint(self) -> str:
         return f"{self.url}/storage/v1/object/{self.bucket}/{_SNAPSHOT_OBJECT_PATH}"
+
+    def _bucket_endpoint(self) -> str:
+        return f"{self.url}/storage/v1/bucket"
+
+    def _ensure_bucket(self) -> bool:
+        body = json.dumps({"id": self.bucket, "name": self.bucket, "public": False}).encode("utf-8")
+        req = UrlRequest(
+            self._bucket_endpoint(),
+            data=body,
+            headers=self._headers({"Content-Type": "application/json"}),
+            method="POST",
+        )
+        try:
+            with urlopen(req, timeout=15) as resp:
+                return 200 <= getattr(resp, "status", 200) < 300
+        except HTTPError as exc:
+            # 409 Conflict means the bucket already exists
+            return exc.code == 409
+        except (URLError, TimeoutError, OSError):
+            return False
 
     def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
         headers = {
@@ -177,35 +198,54 @@ class CloudSnapshotSync:
             if not force and digest == self._last_digest:
                 return False
 
-            req = UrlRequest(
-                self._object_endpoint(),
-                data=payload,
-                headers=self._headers(
-                    {
-                        "Content-Type": "application/zip",
-                        "x-upsert": "true",
-                    }
-                ),
-                method="POST",
-            )
-            try:
-                with urlopen(req, timeout=30) as resp:
-                    status = getattr(resp, "status", 200)
-                if 200 <= status < 300:
-                    self._last_digest = digest
-                    self._last_sync_at = time.time()
-                    self._last_error = None
-                    return True
-                self._last_error = f"sync HTTP {status}"
-                return False
-            except HTTPError as exc:
-                self._last_error = f"sync HTTP {exc.code}"
-                logger.warning("Cloud snapshot upload failed: HTTP %s", exc.code)
-                return False
-            except (URLError, TimeoutError, OSError) as exc:
-                self._last_error = f"sync network error: {exc}"
-                logger.warning("Cloud snapshot upload failed: %s", exc)
-                return False
+            for attempt in range(2):
+                req = UrlRequest(
+                    self._object_endpoint(),
+                    data=payload,
+                    headers=self._headers(
+                        {
+                            "Content-Type": "application/zip",
+                            "x-upsert": "true",
+                        }
+                    ),
+                    method="POST",
+                )
+                try:
+                    with urlopen(req, timeout=30) as resp:
+                        status = getattr(resp, "status", 200)
+                    if 200 <= status < 300:
+                        self._last_digest = digest
+                        self._last_sync_at = time.time()
+                        self._last_error = None
+                        return True
+                    self._last_error = f"sync HTTP {status}"
+                    return False
+                except HTTPError as exc:
+                    if attempt == 0 and exc.code in (400, 404) and self._ensure_bucket():
+                        continue
+                    self._last_error = f"sync HTTP {exc.code}"
+                    logger.warning("Cloud snapshot upload failed: HTTP %s", exc.code)
+                    return False
+                except (URLError, TimeoutError, OSError) as exc:
+                    self._last_error = f"sync network error: {exc}"
+                    logger.warning("Cloud snapshot upload failed: %s", exc)
+                    return False
+            return False
+
+    def touch_keepalive(self) -> bool:
+        """Prevent Supabase Free tier from pausing after 7 days without API activity."""
+        if not self.enabled:
+            return False
+        req = UrlRequest(
+            f"{self._bucket_endpoint()}/{self.bucket}",
+            headers=self._headers(),
+            method="GET",
+        )
+        try:
+            with urlopen(req, timeout=15) as resp:
+                return 200 <= getattr(resp, "status", 200) < 300
+        except (HTTPError, URLError, TimeoutError, OSError):
+            return False
 
     def status_snapshot(self) -> dict[str, Any]:
         return {
@@ -222,10 +262,18 @@ async def periodic_cloud_sync_loop(sync: CloudSnapshotSync) -> None:
     if not sync.enabled:
         return
     interval = sync.interval_seconds
+    last_touch = time.time()
+    keepalive_every = 6 * 3600
     while True:
         try:
             await asyncio.sleep(interval)
-            await asyncio.to_thread(sync.sync_now, False)
+            synced = await asyncio.to_thread(sync.sync_now, False)
+            now = time.time()
+            if synced:
+                last_touch = now
+            elif now - last_touch >= keepalive_every:
+                await asyncio.to_thread(sync.touch_keepalive)
+                last_touch = now
         except asyncio.CancelledError:
             raise
         except Exception:
