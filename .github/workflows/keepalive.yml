@@ -11,14 +11,14 @@ jobs:
     steps:
       - name: Ping CodeShare health endpoint
         run: |
-          for i in 1 2 3; do
-            code=$(curl -sS -o /tmp/health.json -w "%{http_code}" --max-time 60 "https://hiuz-ag.onrender.com/api/health" || echo "000")
+          for i in 1 2 3 4; do
+            code=$(curl -sS -o /tmp/health.json -w "%{http_code}" --max-time 75 "https://hiuz-ag.onrender.com/api/health" || echo "000")
             echo "Attempt $i: HTTP $code"
             cat /tmp/health.json || true
             echo ""
             if [ "$code" = "200" ]; then
               exit 0
             fi
-            sleep 10
+            sleep 15
           done
           exit 1
