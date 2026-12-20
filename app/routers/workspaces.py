@@ -79,6 +79,9 @@ async def post_workspace(
     await ws_manager.broadcast_all(
         {"type": "workspace_created", "workspace": result["workspace"]}
     )
+    cloud_sync = getattr(request.app.state, "cloud_sync", None)
+    if cloud_sync is not None:
+        cloud_sync.request_sync()
     return result
 
 
@@ -133,6 +136,10 @@ async def patch_workspace(
             exclude_token=token,
         )
 
+    cloud_sync = getattr(request.app.state, "cloud_sync", None)
+    if cloud_sync is not None:
+        cloud_sync.request_sync()
+
     return {
         "workspace": result["workspace"],
         "unlock_token": result["unlock_token"],
@@ -167,4 +174,7 @@ async def remove_workspace(
     await ws_manager.broadcast_all(
         {"type": "workspace_deleted", "workspace_id": workspace_id}
     )
+    cloud_sync = getattr(request.app.state, "cloud_sync", None)
+    if cloud_sync is not None:
+        cloud_sync.request_sync()
     return result

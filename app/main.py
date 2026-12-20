@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import mimetypes
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -67,6 +68,10 @@ async def _periodic_cleanup_loop(app: FastAPI) -> None:
             if not enabled:
                 continue
             grouped = await asyncio.to_thread(run_cleanup_grouped, db, settings, None)
+            if grouped:
+                cloud_sync = getattr(app.state, "cloud_sync", None)
+                if cloud_sync is not None:
+                    cloud_sync.request_sync()
             for wid, deleted_ids in grouped.items():
                 await ws_manager.broadcast(
                     {"type": "cleanup_completed", "deleted_ids": deleted_ids},
@@ -131,7 +136,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     pass
                 await asyncio.to_thread(cloud_sync.sync_now, False)
 
-    app = FastAPI(title="CodeShare", lifespan=lifespan)
+    enable_docs = (os.getenv("CODESHARE_ENABLE_DOCS") or "").strip() == "1"
+    app = FastAPI(
+        title="CodeShare",
+        lifespan=lifespan,
+        docs_url="/docs" if enable_docs else None,
+        redoc_url="/redoc" if enable_docs else None,
+        openapi_url="/openapi.json" if enable_docs else None,
+    )
     app.state.settings = resolved_settings
     app.state.db = Database(resolved_settings.db_path)
     app.state.ws_manager = ConnectionManager()

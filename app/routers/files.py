@@ -139,6 +139,9 @@ async def upload_items(request: Request) -> dict[str, Any]:
 
     updated_ws = await asyncio.to_thread(get_workspace_public, db, room_id)
     await ws_manager.broadcast_all({"type": "workspace_updated", "workspace": updated_ws})
+    cloud_sync = getattr(request.app.state, "cloud_sync", None)
+    if cloud_sync is not None:
+        cloud_sync.request_sync()
 
     return {"items": items}
 
@@ -217,6 +220,9 @@ async def remove_item(request: Request, item_id: str) -> dict[str, Any]:
     )
     updated_ws = await asyncio.to_thread(get_workspace_public, db, item_ws_id)
     await ws_manager.broadcast_all({"type": "workspace_updated", "workspace": updated_ws})
+    cloud_sync = getattr(request.app.state, "cloud_sync", None)
+    if cloud_sync is not None:
+        cloud_sync.request_sync()
     return {"deleted": True, "item_id": item_id}
 
 
@@ -242,6 +248,9 @@ async def update_cleanup_setting(
     ws_manager = request.app.state.ws_manager
     enabled = await asyncio.to_thread(set_cleanup_enabled, db, payload.enabled)
     await ws_manager.broadcast_all({"type": "cleanup_settings", "enabled": enabled})
+    cloud_sync = getattr(request.app.state, "cloud_sync", None)
+    if cloud_sync is not None:
+        cloud_sync.request_sync()
     return {
         "enabled": enabled,
         "ttl_hours": settings.cleanup_ttl_seconds // 3600,
@@ -254,11 +263,16 @@ async def trigger_cleanup(
     request: Request,
     force_ttl_seconds: int | None = Query(default=None, ge=0),
 ) -> dict[str, Any]:
+    if force_ttl_seconds is not None:
+        raise HTTPException(
+            status_code=403,
+            detail="Custom force_ttl_seconds wipe is disabled for data safety",
+        )
     db = request.app.state.db
     settings = request.app.state.settings
     ws_manager = request.app.state.ws_manager
 
-    grouped = await asyncio.to_thread(run_cleanup_grouped, db, settings, force_ttl_seconds)
+    grouped = await asyncio.to_thread(run_cleanup_grouped, db, settings, None)
     all_deleted: list[str] = []
     for wid, ids in grouped.items():
         all_deleted.extend(ids)
@@ -271,4 +285,8 @@ async def trigger_cleanup(
             await ws_manager.broadcast_all({"type": "workspace_updated", "workspace": updated_ws})
         except WorkspaceError:
             pass
+    if all_deleted:
+        cloud_sync = getattr(request.app.state, "cloud_sync", None)
+        if cloud_sync is not None:
+            cloud_sync.request_sync()
     return {"deleted_ids": all_deleted, "deleted_count": len(all_deleted)}

@@ -136,6 +136,7 @@ async def websocket_endpoint(
         return
 
     room_id = ws_row["id"]
+    cloud_sync = getattr(websocket.app.state, "cloud_sync", None)
     await ws_manager.connect(
         member_id,
         websocket,
@@ -188,6 +189,8 @@ async def websocket_endpoint(
                     {"type": "chat_message", "message": msg},
                     workspace_id=room_id,
                 )
+                if cloud_sync is not None:
+                    cloud_sync.request_sync()
             elif frame_type == "chat_snippet":
                 content = frame.get("content")
                 if not isinstance(content, str) or not content.strip():
@@ -230,6 +233,8 @@ async def websocket_endpoint(
                     {"type": "chat_message", "message": msg},
                     workspace_id=room_id,
                 )
+                if cloud_sync is not None:
+                    cloud_sync.request_sync()
             else:
                 await ws_manager.send_personal(
                     websocket,

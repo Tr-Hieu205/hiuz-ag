@@ -247,7 +247,26 @@ export function createExplorer({ getWorkspaceContext, onAccessDenied } = {}) {
       deleteBtn.type = "button";
       deleteBtn.className = "btn btn-danger-ghost btn-sm btn-delete-item";
       deleteBtn.textContent = "Xóa";
-      deleteBtn.addEventListener("click", () => deleteItem(item.id));
+      let armTimer = null;
+      deleteBtn.addEventListener("click", () => {
+        if (!deleteBtn.classList.contains("is-armed")) {
+          deleteBtn.classList.add("is-armed");
+          deleteBtn.textContent = "Chắc chắn?";
+          if (armTimer) clearTimeout(armTimer);
+          armTimer = setTimeout(() => {
+            deleteBtn.classList.remove("is-armed");
+            deleteBtn.textContent = "Xóa";
+            armTimer = null;
+          }, 4000);
+          return;
+        }
+        if (armTimer) {
+          clearTimeout(armTimer);
+          armTimer = null;
+        }
+        deleteBtn.disabled = true;
+        deleteItem(item.id);
+      });
 
       actions.append(openBtn, downloadLink, deleteBtn);
       card.append(info, actions);

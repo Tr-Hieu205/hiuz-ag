@@ -37,6 +37,10 @@ async def claim_member_identity(
     member_id = payload.member_id if payload is not None else None
     session_token = payload.session_token if payload is not None else None
     result = await asyncio.to_thread(claim_identity, db, member_id, session_token)
+    if not result.get("reclaimed"):
+        cloud_sync = getattr(request.app.state, "cloud_sync", None)
+        if cloud_sync is not None:
+            cloud_sync.request_sync()
     return dict(result)
 
 
@@ -65,6 +69,9 @@ async def rename_member_identity(
             "display_name": result["display_name"],
         }
     )
+    cloud_sync = getattr(request.app.state, "cloud_sync", None)
+    if cloud_sync is not None:
+        cloud_sync.request_sync()
     return dict(result)
 
 

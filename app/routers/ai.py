@@ -156,6 +156,9 @@ async def ask_ai(
             {"type": "chat_message", "message": shared_message},
             workspace_id=room_id,
         )
+        cloud_sync = getattr(request.app.state, "cloud_sync", None)
+        if cloud_sync is not None:
+            cloud_sync.request_sync()
 
     return {
         "answer": answer,

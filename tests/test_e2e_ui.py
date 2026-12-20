@@ -260,8 +260,11 @@ def test_e2e_multi_client_chat_uploads_preview_download_cleanup_delete(
                 "() => document.getElementById('cleanup-badge')?.textContent?.trim() === '24h ON'"
             )
 
-            # 6) Delete item by 002 removes item on both clients
-            folder_card.locator(".btn-delete-item").click()
+            # 6) Delete item by 002 requires 2-step arm ("Xóa" -> "Chắc chắn?") and removes item on both clients
+            del_btn = folder_card.locator(".btn-delete-item")
+            del_btn.click()
+            assert "Chắc chắn?" in del_btn.inner_text()
+            del_btn.click()
             page2.wait_for_function(
                 "() => !document.getElementById('items-list')?.textContent?.includes('MyFolderProj')"
             )
